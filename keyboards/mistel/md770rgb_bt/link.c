@@ -15,6 +15,8 @@ static bool           sleeping;
 static uint8_t mode, mode_count;
 static bool    rgb_active;
 static uint8_t last_keys[8];
+#else
+static systime_t last_snapshot;
 #endif
 static const SerialConfig serial_config = {.speed = 500000};
 
@@ -126,8 +128,14 @@ static void mode_task(void) {
 static void send_snapshot(void) {
 #ifdef MD770_LEFT
     uint8_t keys[8];
-    for (uint8_t i = 0; i < 8; ++i)
-        keys[i] = (uint8_t)~matrix_get_row(8 + i);
+    bool    held = false;
+    for (uint8_t i = 0; i < 8; ++i) {
+        matrix_row_t row = matrix_get_row(8 + i);
+        keys[i]          = (uint8_t)~row;
+        held |= row != 0;
+    }
+    // Held keys need periodic snapshots even on battery power.
+    if (held) md770_power_activity(true);
     const uint8_t *out    = keys;
     uint8_t        length = sizeof(keys);
 #else
@@ -152,18 +160,19 @@ void md770_link_task(matrix_row_t rows[MATRIX_ROWS]) {
 #else
     uint8_t payload[8];
 #endif
-    msg_t byte;
+    systime_t ticks = chVTGetSystemTimeX();
+    msg_t     byte;
     while ((byte = sdGetTimeout(&SD0, TIME_IMMEDIATE)) >= MSG_OK) {
         if (md770_receive(&parser, byte, payload, sizeof(payload))) {
 #ifdef MD770_LEFT
             receive_rgb(payload);
 #else
+            last_snapshot = ticks;
             for (uint8_t i = 0; i < 8; ++i)
                 rows[8 + i] = (uint8_t)~payload[i];
 #endif
         }
     }
-    systime_t ticks   = chVTGetSystemTimeX();
     systime_t elapsed = ticks - last_ticks;
     last_ticks        = ticks;
 #ifdef MD770_LEFT
@@ -177,6 +186,10 @@ void md770_link_task(matrix_row_t rows[MATRIX_ROWS]) {
     }
     mode_task();
 #else
+    // Only valid snapshots, normally 32 ms apart, can keep remote keys pressed.
+    if (ticks - last_snapshot >= TIME_MS2I(250)) {
+        memset(rows + 8, 0, 8 * sizeof(*rows));
+    }
     if (elapsed) {
         send_ticks += elapsed;
         if (send_ticks >= 64) {

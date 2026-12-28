@@ -13,6 +13,7 @@ SerialDriver SD0;
 int          USBD1;
 }
 
+static unsigned                            held_snapshots;
 static size_t                              space = MD770_FRAME_MAX;
 static std::vector<std::array<uint8_t, 8>> snapshots;
 extern "C" {
@@ -37,7 +38,9 @@ size_t sdWriteTimeout(SerialDriver *, const uint8_t *data, size_t length, unsign
 }
 void md770_rgb_receive(const uint8_t *) {}
 void md770_rgb_sleep(bool) {}
-void md770_power_activity(bool) {}
+void md770_power_activity(bool local) {
+    if (local) ++held_snapshots;
+}
 }
 
 static void period(matrix_row_t rows[MATRIX_ROWS]) {
@@ -54,7 +57,8 @@ class MD770Link : public testing::Test {
     void SetUp() override {
         clear_all_keys();
         snapshots.clear();
-        space = MD770_FRAME_MAX;
+        held_snapshots = 0;
+        space          = MD770_FRAME_MAX;
         md770_link_init();
         for (unsigned i = 0; i < 16; ++i)
             md770_link_task(rows);
@@ -102,4 +106,18 @@ TEST_F(MD770Link, KeepsPeriodicSnapshotsWithoutFloodingUnchangedState) {
     period(rows);
     ASSERT_EQ(snapshots.size(), 2U);
     EXPECT_EQ(snapshots.back()[0], 0xff);
+}
+
+TEST_F(MD770Link, HeldKeysPreventSleepUntilRelease) {
+    press_key(2, 14);
+    md770_link_task(rows);
+    for (unsigned i = 0; i < 5; ++i)
+        period(rows);
+    EXPECT_EQ(held_snapshots, 6U);
+    release_key(2, 14);
+    md770_link_task(rows);
+    period(rows);
+    EXPECT_EQ(held_snapshots, 6U);
+    ASSERT_FALSE(snapshots.empty());
+    EXPECT_EQ(snapshots.back()[6], 0xff);
 }
