@@ -57,6 +57,7 @@ static bool all_keys_up(void) {
     return true;
 }
 
+// The radio owns the SPI clock and can initiate a transfer without a host request.
 static void service_fifo(void) {
     for (uint8_t i = 0; i < 8 && (SPI0->FSR & 0xf0); ++i) {
         uint8_t byte = SPI0->DR;
@@ -336,11 +337,11 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (!record->event.pressed && held_slot && record->event.key.row == held_key.row && record->event.key.col == held_key.col) held_slot = 0;
     if (keycode < QK_BLUETOOTH_PROFILE1 || keycode > QK_BLUETOOTH_PROFILE3) return true;
     if (record->event.pressed) {
-        held_slot = keycode - QK_BLUETOOTH_PROFILE1 + 1;
-        if (connection_get_host() == CONNECTION_HOST_BLUETOOTH) deferred_slot = held_slot;
-        held_key     = record->event.key;
-        held_started = timer_read32();
-        held_armed   = true;
+        held_slot     = keycode - QK_BLUETOOTH_PROFILE1 + 1;
+        deferred_slot = held_slot;
+        held_key      = record->event.key;
+        held_started  = timer_read32();
+        held_armed    = true;
     }
     return false;
 }
@@ -447,8 +448,14 @@ static void complete_command(uint8_t length) {
     }
 }
 
+static void select_deferred_slot(void) {
+    if (!deferred_slot || held_slot || radio_state < 2 || connection_get_host() != CONNECTION_HOST_BLUETOOTH) return;
+    if (pending_command != NO_COMMAND && phase != FAILED && phase != OFF) return;
+    if (all_keys_up()) md770_radio_select(deferred_slot, false);
+}
+
 static void __attribute__((noinline, noclone)) radio_task(void) {
-    if (deferred_slot && !held_slot && all_keys_up() && radio_state >= 2 && connection_get_host() == CONNECTION_HOST_BLUETOOTH && (pending_command == NO_COMMAND || phase == FAILED || phase == OFF)) md770_radio_select(deferred_slot, false);
+    select_deferred_slot();
     if (phase == FAILED || phase == OFF || stopped || radio_suspended) return;
     if (phase == RESET_HIGH || phase == RESET_LOW) {
         if (timer_elapsed32(phase_started) < (phase == RESET_HIGH ? 1000 : 1500)) return;
@@ -507,7 +514,7 @@ static void __attribute__((noinline, noclone)) radio_task(void) {
         return;
     }
     if (selected) return;
-    if (deferred_slot && !held_slot && all_keys_up() && radio_state >= 2 && connection_get_host() == CONNECTION_HOST_BLUETOOTH && (pending_command == NO_COMMAND || phase == FAILED || phase == OFF)) md770_radio_select(deferred_slot, false);
+    select_deferred_slot();
     if ((int32_t)(timer_read32() - ready_at) >= 0) build_packet();
 }
 
