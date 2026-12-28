@@ -117,6 +117,14 @@ static void apply_dip_layers(layer_state_t state) {
 #endif
 
 #if defined(DYNAMIC_KEYMAP_ENABLE) && !defined(VIA_ENABLE)
+void keyboard_pre_init_user(void) {
+    // Pn+B is the last populated slot written during reset. The editor cannot assign KC_NO.
+    if (!eeconfig_is_enabled() || dynamic_keymap_get_keycode(DEFAULT_PN, 15, 4) == KC_NO) {
+        // Finish the SPI writes before USB and the scan timer start.
+        eeconfig_init();
+    }
+}
+
 void eeconfig_init_user(void) {
     dynamic_keymap_macro_reset();
 }
