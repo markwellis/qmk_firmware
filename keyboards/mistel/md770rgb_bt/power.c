@@ -100,12 +100,27 @@ void keyboard_post_init_kb(void) {
     keyboard_post_init_user();
 }
 
+void suspend_wakeup_init_kb(void) {
+    usb_suspended = false;
+#ifndef MD770_LEFT
+    md770_indicators_sleep(false);
+#endif
+    suspend_wakeup_init_user();
+}
+
+static void update_usb_suspend(bool suspended) {
+    if (suspended == usb_suspended) return;
+    usb_suspended = suspended;
+    if (suspended) {
+        suspend_power_down_quantum();
+    } else {
+        // A queued USB reset can end suspend without a wake event.
+        suspend_wakeup_init_quantum();
+    }
+}
+
 void connection_host_changed_kb(connection_host_t host) {
-    bool suspended     = host == CONNECTION_HOST_USB && usb_device_state_get_configure_state() == USB_DEVICE_STATE_SUSPEND;
-    bool was_suspended = usb_suspended;
-    usb_suspended      = suspended;
-    if (suspended && !was_suspended) suspend_power_down_quantum();
-    if (!suspended && was_suspended) suspend_wakeup_init_quantum();
+    update_usb_suspend(host == CONNECTION_HOST_USB && usb_device_state_get_configure_state() == USB_DEVICE_STATE_SUSPEND);
 #ifndef MD770_LEFT
     if (host == CONNECTION_HOST_USB) md770_radio_release_keep_awake();
 #endif
@@ -121,8 +136,7 @@ void host_disconnect_active_driver_kb(connection_host_t host) {
 #endif
 
 void notify_usb_device_state_change_kb(struct usb_device_state state) {
-    usb_suspended = state.configure_state == USB_DEVICE_STATE_SUSPEND && connection_get_host() == CONNECTION_HOST_USB;
-    if (usb_suspended) suspend_power_down_quantum();
+    update_usb_suspend(state.configure_state == USB_DEVICE_STATE_SUSPEND && connection_get_host() == CONNECTION_HOST_USB);
 #ifndef MD770_LEFT
     if (state.configure_state != USB_DEVICE_STATE_CONFIGURED && connection_get_host() == CONNECTION_HOST_USB) md770_playback_cancel_physical();
 #endif

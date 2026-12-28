@@ -153,12 +153,6 @@ void suspend_power_down_kb(void) {
     suspend_power_down_user();
 }
 
-void suspend_wakeup_init_kb(void) {
-    suspended = false;
-    update_layer_led();
-    suspend_wakeup_init_user();
-}
-
 bool shutdown_kb(bool jump_to_bootloader) {
     if (shutdown_user(jump_to_bootloader) && initialised) {
         md770_radio_shutdown();
