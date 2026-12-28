@@ -7,6 +7,7 @@
 #define MD770_BOOT_REQUEST ((volatile uint32_t *)0x20003ffcU)
 #define MD770_BOOT_REQUEST_IAP 0x55aafaf5U
 
+// The stock updater can hand over with the watchdog and PLL still running.
 void early_hardware_init_pre(void) {
     CKCU->GCCR &= ~CKCU_GCCR_PSRCEN;
     RSTCU->APBPRSTR1 = RSTCU_APBPRSTR1_WDTRST;

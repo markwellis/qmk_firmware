@@ -1,7 +1,4 @@
 {
-    "features": {
-        "bluetooth": true
-    },
     "bluetooth": {
         "driver": "custom"
     },
@@ -25,11 +22,14 @@
             "logical_size": 6400
         }
     },
-    "usb": {
-        "pid": "0x0419"
+    "features": {
+        "bluetooth": true
     },
     "indicators": {
         "caps_lock": "C8",
         "on_state": 0
+    },
+    "usb": {
+        "pid": "0x0419"
     }
 }

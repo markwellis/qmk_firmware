@@ -107,6 +107,7 @@ void md770_rgb_latch(void) {
     gpio_write_pin_high(LED_LATCH);
 }
 
+// The greyscale clock must restart in phase with each row.
 void md770_rgb_update(void) {
     if (asleep || priming) return;
     gpio_write_pin_high(PAL_LINE(GPIOA, row + LED_ROW_SHIFT));

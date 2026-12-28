@@ -25,6 +25,7 @@ static volatile bool         idle;
 static const uint32_t        scan_interval = 39441;
 static uint8_t               debounce_count[8], samples[8], stable_rows[8], last_rows[8], idle_rows[8];
 
+// GPIOA sense pins drive the LED rows between scans.
 static void scan_rows(void) {
     GPIOA->INER |= SENSE_MASK;
     for (uint8_t row = 0; row < 8; ++row) {

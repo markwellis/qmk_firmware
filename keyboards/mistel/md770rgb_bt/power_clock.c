@@ -42,6 +42,7 @@ static void gpio_sleep(bool down) {
     power_pin_mode(C10, PAL_MODE_HT32_AF(down ? 0 : 4) | (down ? 0 : PAL_MODE_OUTPUT_PUSHPULL));
 }
 
+// The HT32 wake inputs need their polarity set from the latched pin levels.
 static uint32_t deep_sleep(void) {
     uint32_t wake_mask    = EXTI->WAKUPCR;
     uint32_t backup_clock = CKCU->APBCCR1 & CKCU_APBCCR1_BKPREN;
